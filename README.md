@@ -46,6 +46,13 @@ Search for errors in piped logs:
 kubectl logs deploy/api --all-containers | kubelog search "timeout" -
 ```
 
+Use JSON output in automation pipelines:
+
+```bash
+kubelog aggregate ./logs --by level --json-output | jq '.counts'
+kubelog search timeout ./logs --json-output | jq '.matches'
+```
+
 Export normalized logs:
 
 ```bash
@@ -96,4 +103,3 @@ Supported parser hints are `auto`, `docker`, `kubernetes`, `k8s`, `cri`, `contai
 ## License
 
 MIT License. See [LICENSE](LICENSE).
-

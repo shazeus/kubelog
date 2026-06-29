@@ -95,18 +95,36 @@ def collect(paths: Sequence[str], source: str, limit: int, output_format: str, *
 @common_filter_options
 @click.option("--by", type=click.Choice(["level", "parser", "source", "namespace", "pod", "container", "service", "stream"]), default="level", show_default=True)
 @click.option("--bucket", type=click.Choice(["1m", "5m", "15m", "1h", "6h", "1d"]), help="Aggregate by time bucket instead of --by.")
-def aggregate(paths: Sequence[str], source: str, by: str, bucket: str, **filters: object) -> None:
+@click.option("--json-output", is_flag=True, help="Print machine-readable counts JSON.")
+def aggregate(paths: Sequence[str], source: str, by: str, bucket: str, json_output: bool, **filters: object) -> None:
     """Aggregate logs by level, source, Kubernetes metadata, or time bucket."""
     entries = load_entries(paths, source, filters)
     if bucket:
+        counts = bucket_counts(entries, bucket)
+        if json_output:
+            click.echo(json.dumps({"bucket": bucket, "counts": [{"value": value, "count": count} for value, count in counts]}, indent=2, sort_keys=True))
+            return
         table = Table(title=f"Entries per {bucket}")
         table.add_column("Bucket")
         table.add_column("Count", justify="right")
-        for value, count in bucket_counts(entries, bucket):
+        for value, count in counts:
             table.add_row(value, str(count))
         console.print(table)
         return
-    render_counter_table(f"Counts by {by}", group_counts(entries, by))
+    counts = group_counts(entries, by)
+    if json_output:
+        click.echo(
+            json.dumps(
+                {
+                    "by": by,
+                    "counts": [{"value": value, "count": count} for value, count in counts.most_common()],
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return
+    render_counter_table(f"Counts by {by}", counts)
 
 
 @main.command()
@@ -115,11 +133,28 @@ def aggregate(paths: Sequence[str], source: str, by: str, bucket: str, **filters
 @click.option("--source", type=SOURCE_TYPES, default="auto", show_default=True, help="Input parser hint.")
 @common_filter_options
 @click.option("--limit", default=100, show_default=True, help="Maximum matches to print.")
-def search(query: str, paths: Sequence[str], source: str, limit: int, **filters: object) -> None:
+@click.option("--json-output", is_flag=True, help="Print machine-readable matches JSON.")
+def search(query: str, paths: Sequence[str], source: str, limit: int, json_output: bool, **filters: object) -> None:
     """Search normalized logs by message or source path."""
     filters["query"] = query
     entries = load_entries(paths, source, filters)
-    render_entries_table(entries[:limit])
+    limited = entries[:limit]
+    if json_output:
+        click.echo(
+            json.dumps(
+                {
+                    "query": query,
+                    "matches": [entry.to_dict() for entry in limited],
+                    "total_matches": len(entries),
+                    "returned_matches": len(limited),
+                },
+                indent=2,
+                sort_keys=True,
+                ensure_ascii=False,
+            )
+        )
+        return
+    render_entries_table(limited)
     console.print(f"[bold]{len(entries)}[/bold] match(es)")
 
 

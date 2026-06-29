@@ -55,3 +55,19 @@ def test_aggregate_by_level(tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert "INFO" in result.output
     assert "ERROR" in result.output
+
+
+def test_aggregate_and_search_json_output(tmp_path: Path) -> None:
+    runner = CliRunner()
+    log_path = tmp_path / "app.log"
+    _write_sample_log(log_path)
+
+    aggregate_result = runner.invoke(main, ["aggregate", str(log_path), "--by", "level", "--json-output"])
+    assert aggregate_result.exit_code == 0
+    assert '"by": "level"' in aggregate_result.output
+    assert '"value": "ERROR"' in aggregate_result.output
+
+    search_result = runner.invoke(main, ["search", "timeout", str(log_path), "--json-output"])
+    assert search_result.exit_code == 0
+    assert '"query": "timeout"' in search_result.output
+    assert '"total_matches": 1' in search_result.output
